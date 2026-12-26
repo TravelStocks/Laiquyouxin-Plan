@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#103f39">
+<meta name="description" content="来去由心 V3.2 的 A 股模拟研究工具。查看盘后预案、测算仓位、复核历史交易。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>来去由心 · 交易预案</title>
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="styles.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <a href="#plan" class="brand"><img src="logo.svg" width="40" height="40" alt="">来去由心 <small>V3.2</small></a>
+    <nav aria-label="主导航"><a href="#plan">交易预案</a><a href="#review">历史回测</a><a href="#rules">策略规则</a></nav>
+    <div class="tools"><span class="status"><i></i>模拟研究</span><button class="icon" id="print" title="打印本页" aria-label="打印本页" data-icon="print"></button></div>
+  </div>
+</header>
+<main class="wrap">
+  <div id="notice" class="notice" role="status" hidden></div>
+  <section id="plan">
+    <div class="title flex">
+      <div><h1 id="heading">下一交易日预案</h1><div class="muted" id="reference">正在核验预案日期…</div></div>
+      <div class="flex controls">
+        <button id="newest" class="text" hidden>回到最新</button>
+        <div class="datebar">
+          <button id="prev" data-icon="left" aria-label="上一份预案"></button>
+          <label><span data-icon="calendar"></span><span id="displayDate">选择日期</span><span data-icon="down"></span><select id="date" aria-label="选择预案交易日"></select></label>
+          <button id="next" data-icon="right" aria-label="下一份预案"></button>
+        </div>
+      </div>
+    </div>
+    <div id="planData" hidden>
+      <div class="hero">
+        <div class="quote">
+          <div class="qtitle">沪深 300 <span>000300</span> <span id="condition"></span></div>
+          <div class="big" id="quote"></div>
+          <div id="context"></div>
+          <div class="overview"><div>总仓上限<strong id="ceiling"></strong></div><div>观察标的<strong id="total"></strong></div><div>启用形态<strong id="allowed"></strong></div></div>
+        </div>
+        <div class="plot">
+          <div class="flex plotTop"><div class="legend" id="indexLegend"></div><div id="ranges" class="segments"><button data-days="20">20日</button><button data-days="40">40日</button><button data-days="60">60日</button></div></div>
+          <div id="market" class="chart" aria-label="沪深300及20日均线走势图" tabindex="0"></div>
+        </div>
+      </div>
+      <div id="archive" class="notice" hidden></div>
+      <div class="cols">
+        <div class="stack">
+          <article id="candidate">
+            <div class="flex"><h2><span data-icon="focus"></span>观察名单 <span id="count" class="count"></span></h2><span class="muted tiny">价格单位 · 元</span></div>
+            <div id="picks"></div>
+            <div id="stock"></div>
+          </article>
+          <article id="confirmation">
+            <div class="flex"><h2><span data-icon="check"></span>盘中确认</h2><span id="checked" class="muted"></span></div>
+            <p class="muted">按同一根 5 分钟收线的数据手动核对，无实时行情接入。</p>
+            <div class="fields three">
+              <label>指数涨幅（%）<input id="idx" type="number" step=".01" placeholder="待输入"></label>
+              <label>样本上涨比例（%）<input id="breadth" type="number" min="0" max="100" step=".01" placeholder="待输入"></label>
+              <label>同刻累计额比<input id="amt" type="number" step=".01" min="0" placeholder="待输入"></label>
+            </div>
+            <details><summary>查看固定样本和评分方法</summary><p>指数涨幅非负、上涨比例至少 50%、同刻累计额比至少 1，各得 1 分。指数跌幅达到 1.5% 或上涨比例不足 30% 时暂停。样本代码如下。</p><div id="pool"></div></details>
+            <div id="checks">
+              <label><input type="checkbox">样本和同刻可比样本各至少 36 只，处于指定收线时段。</label>
+              <label><input type="checkbox">股票可交易，已排除近期异常除权、风险警示和停牌。</label>
+              <label><input type="checkbox">参照股有行情，未同时跌破昨低，至少一只非本股参照达标。</label>
+              <label><input type="checkbox">形态已确认，已填入实际信号收盘价和下一根开盘价。</label>
+              <label><input type="checkbox">未持有该股，持仓少于两只，今日还没有新开仓，未触发停手条件。</label>
+            </div>
+            <div id="verdict" class="hint" role="status"></div>
+          </article>
+        </div>
+        <div class="stack" id="right">
+          <article id="calculator">
+            <div class="flex"><h2><span data-icon="calc"></span>仓位测算</h2><button class="text" id="reset"><span data-icon="reset"></span>重置</button></div>
+            <div class="fields">
+              <label class="wide">模拟账户权益（元）<input type="number" id="nav" min="0" value="100000"></label>
+              <label>信号收盘价<input type="number" id="signal" min=".01" step=".01"></label>
+              <label>下一根开盘价<input type="number" id="price" min=".01" step=".01"></label>
+            </div>
+            <details id="advanced"><summary>已有持仓与在途风险 <span id="account"></span></summary>
+              <div class="fields"><label>持仓市值（元）<input type="number" min="0" id="held" value="0"></label><label>同行业持仓（元）<input type="number" min="0" id="group" value="0"></label><label class="wide">在途风险（元）<input type="number" min="0" id="risk" value="0"></label></div>
+              <p>每股在途风险按市价高于止损的差额加市价的 1.3% 计算，再按股数汇总。可用现金按权益减持仓市值估算。</p>
+            </details>
+            <div id="calc" aria-live="polite"></div>
+            <div class="muted tiny private"><span data-icon="lock"></span>输入仅在本页计算，刷新后清除。</div>
+          </article>
+          <article id="exitCard"><h2><span data-icon="route"></span>退出预案</h2><div id="exit"></div></article>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="review" hidden>
+    <div class="title flex">
+      <div><h1>历史回测</h1><div id="period" class="muted"></div></div>
+      <div class="segments light" id="samples"><button data-sample="full">全年</button><button data-sample="learn">前 8 个月</button><button data-sample="test">后 4 个月</button></div>
+    </div>
+    <div id="reviewData" class="stack" hidden>
+      <article>
+        <div class="flex"><h2><span data-icon="chart"></span>累计收益率</h2><label class="inline"><input id="indexToggle" type="checkbox">显示沪深 300</label></div>
+        <div class="legend" id="reviewLegend"></div>
+        <div class="chart" id="backChart" tabindex="0" aria-label="策略累计收益率对比"></div>
+        <div class="scroll"><table><thead><tr><th>版本</th><th>交易次数</th><th>胜率</th><th>盈亏比</th><th>收益率</th><th>最大回撤</th><th>平均仓位</th><th>净盈亏（元）</th></tr></thead><tbody id="metrics"></tbody></table></div>
+        <p class="muted small" id="basis"></p>
+      </article>
+      <article><h2><span data-icon="focus"></span>后四个月为什么亏损</h2><div id="analysis"></div></article>
+      <article>
+        <div class="flex"><h2><span data-icon="list"></span>模拟交易明细</h2><div class="filters">
+          <select id="strategy" aria-label="策略版本"><option value="P">V3.2</option><option value="V2">原版 V2</option><option value="P0">保留 V2 频率</option></select>
+          <select id="tradeFilter" aria-label="筛选盈亏"><option value="all">全部交易</option><option value="win">盈利</option><option value="loss">亏损</option></select>
+          <button id="download" class="text"><span data-icon="download"></span>导出 CSV</button></div></div>
+        <p id="summary" class="muted"></p>
+        <div class="scroll"><table><thead><tr><th>股票</th><th>入场日期与时刻</th><th>形态</th><th>股数</th><th>入场价</th><th>退出日</th><th>退出均价</th><th>净盈亏（元）</th><th>收益率</th></tr></thead><tbody id="trades"></tbody></table></div>
+      </article>
+    </div>
+  </section>
+  <section id="rules" hidden><div class="title"><h1>策略规则</h1><div class="muted">来去由心 V3.2 · A 股主板模拟研究</div></div><div id="ruleBody" class="stack"></div></section>
+</main>
+<footer class="wrap flex"><span>仅供模拟研究，不构成投资建议。历史表现不代表未来收益。</span><a href="https://github.com/TravelStocks/Laiquyouxin-Plan" rel="noopener noreferrer">GitHub 仓库 <span data-icon="external"></span></a></footer>
+</body>
+</html>
